@@ -99,9 +99,11 @@ def main():
     if not " " in DATETIME_FORMAT:
         print("WARNING: Expected a single whitespace in the format string (-f) to separate date and time.")
 
-    df = pd.read_csv(args.logfile, header=0, encoding=ENCODING)
+    df = pd.read_csv(args.logfile, header=0, encoding=ENCODING, sep=None, engine='python')
 
     # retrieve recording date
+    # print df keys
+    # print(df.keys())
     recording_date = f"{df['Date'][0]} {df['Time'][0]}"
     if "." in recording_date:
         recording_date = recording_date[:recording_date.rindex(".")] # strip miliseconds
@@ -118,7 +120,8 @@ def main():
     df['Timestamps'] = df['Date'] + ' ' + df['Time']
     df['Timestamps'] = pd.to_datetime(df['Timestamps'], format=DATETIME_FORMAT)
     start_time = df['Timestamps'][0]
-    df['Timestamps'] = df['Timestamps'].apply(lambda t: (t - start_time).seconds)
+    # df['Timestamps'] = df['Timestamps'].apply(lambda t: t.strftime("%H:%M"))
+    # df['Timestamps'] = df['Timestamps'].apply(lambda t: (t - start_time).seconds)
     df.drop(['Time', 'Date'], axis=1, inplace=True)
 
     # parse boolean values
@@ -132,9 +135,9 @@ def main():
     if not LAYOUT_NAME == DEFAULT_LAYOUT_NAME:
         try:
             with open(args.layout, "r", encoding=ENCODING) as file:
-                selected_cols = file.readlines()
-                for i in range(0, len(selected_cols)):
-                    selected_cols[i] = selected_cols[i].replace("\n", "")
+                for line in file:
+                    matched_cols = [col for col in df.columns if col.strip().startswith(line.strip())]
+                    selected_cols.extend(matched_cols)
         except IOError as e:
             print(f"ERROR: Could not open layout {LAYOUT_NAME}.")
         
@@ -171,13 +174,13 @@ def main():
     # draw
     plotcount = len(cols_by_units.keys())
     values_x = df['Timestamps']
-    fig, axes = plt.subplots(plotcount)
+    fig, axes = plt.subplots(plotcount, sharex=True)
 
     if plotcount == 1:
         # turn axes into list if it wasnt already
         axes = [axes]
 
-    title = f"{os.path.basename(args.logfile)}   |   {recording_date.strftime("%Y-%M-%d %H:%M:%S")}   |   Layout: {LAYOUT_NAME}"
+    title = f"{os.path.basename(args.logfile)}   |   {recording_date.strftime("%Y-%m-%d %H:%M:%S")}   |   Layout: {LAYOUT_NAME}"
     fig.suptitle(title)
     axes[plotcount - 1].set_xlabel("Time [s]")
     i = 0
@@ -192,10 +195,10 @@ def main():
             values_y = [float(x) for x in values_y]
             axes[i].plot(values_x, values_y, c=ColorFactory.next(), label=f"{colname} ({devicename})")
 
-        axes[i].legend(loc="best", prop={"size": 11})
+        axes[i].legend(loc="best", prop={"size": 8}, frameon=False)
         axes[i].grid("both")
-        axes[i].set_xticks(values_x)
-        axes[i].tick_params(axis="x", labelsize=7, labelrotation=0)
+        # axes[i].set_xticks(values_x)
+        # axes[i].tick_params(axis="x", labelsize=7, labelrotation=0)
         axes[i].set_ylabel(f"[{unit}]")
         ColorFactory.reset()
         i += 1
